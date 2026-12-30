@@ -15,13 +15,15 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import CONF_REFRESH_TOKEN
+from .const import CONF_REFRESH_TOKEN, CONF_USE_DEV_SERVER
 from .coordinator import (
     BradfordWhiteConfigEntry,
     BradfordWhiteWaveData,
     BradfordWhiteWaveEnergyCoordinator,
     BradfordWhiteWaveStatusCoordinator,
+    BradfordWhiteWaveTemperatureCoordinator,
 )
+from .dev_client import DevBradfordWhiteClient
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,7 +46,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: BradfordWhiteConfigEntry
                 data={**entry.data, CONF_REFRESH_TOKEN: new_refresh_token},
             )
 
-    client = BradfordWhiteClient(
+    use_dev_server = entry.data.get(CONF_USE_DEV_SERVER, False)
+    client_cls = DevBradfordWhiteClient if use_dev_server else BradfordWhiteClient
+    client = client_cls(
         refresh_token=refresh_token,
         email=email,
         password=password,
@@ -72,7 +76,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: BradfordWhiteConfigEntry
     energy_coordinator = BradfordWhiteWaveEnergyCoordinator(hass, client, entry, status_coordinator)
     await energy_coordinator.async_config_entry_first_refresh()
 
-    entry.runtime_data = BradfordWhiteWaveData(client, status_coordinator, energy_coordinator)
+    temperature_coordinator = None
+    if isinstance(client, DevBradfordWhiteClient):
+        temperature_coordinator = BradfordWhiteWaveTemperatureCoordinator(
+            hass, client, entry, status_coordinator
+        )
+        # Not a first refresh: an offline heater must not block the rest of the integration.
+        await temperature_coordinator.async_refresh()
+
+    entry.runtime_data = BradfordWhiteWaveData(
+        client, status_coordinator, energy_coordinator, temperature_coordinator
+    )
 
     # Clean up deprecated operation_mode select entities from 1.x installs
     ent_reg = er.async_get(hass)

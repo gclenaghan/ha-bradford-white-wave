@@ -36,6 +36,7 @@ Older models use the "Connect" platform and are supported by the [bradford-white
 2. Click **+ ADD INTEGRATION**.
 3. Search for **Bradford White Wave**.
 4. Enter your Bradford White Wave email address and password.
+5. Leave **Server** set to **Production**. **Development** is only for people with an account on Bradford White's development server. This can't be changed after setup.
 
 ## Entities
 
@@ -61,9 +62,12 @@ Older models use the "Connect" platform and are supported by the [bradford-white
 - `sensor.<device_name>_weekly_heat_pump_energy`: Weekly heat pump energy (kWh)
 - `sensor.<device_name>_weekly_element_energy`: Weekly element energy (kWh)
 
+With **Server** set to **Development**, there are also temperature sensors for each probe the water heater reports: lower tank, upper tank, evaporator inlet and outlet, compressor discharge, ambient, T6a and T6b. They are read at most once every 5 minutes. The production server doesn't provide these yet.
+
 Hourly and daily sensors are not currently enabled since they were found to be unreliable in testing.
 
 ## Disclaimer
 
 - This is an unofficial integration and is not affiliated with Bradford White.
+Well, it kinda is now. No warranty. No Guarantee. Use at your own risk.
 - Tested with an AeroTherm G2.

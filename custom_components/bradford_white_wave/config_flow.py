@@ -17,16 +17,28 @@ from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
 )
 
-from .const import CONF_REFRESH_TOKEN, DOMAIN
+from .const import (
+    CONF_REFRESH_TOKEN,
+    CONF_SERVER,
+    CONF_USE_DEV_SERVER,
+    DOMAIN,
+    SERVER_DEVELOPMENT,
+    SERVER_PRODUCTION,
+)
+from .dev_client import DevBradfordWhiteClient
 
 _LOGGER = logging.getLogger(__name__)
 
-STEP_USER_DATA_SCHEMA = vol.Schema(
+CREDENTIALS_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_EMAIL): TextSelector(
             TextSelectorConfig(
@@ -43,6 +55,21 @@ STEP_USER_DATA_SCHEMA = vol.Schema(
     }
 )
 
+# Only offered at setup: production and development accounts are separate.
+STEP_USER_DATA_SCHEMA = CREDENTIALS_SCHEMA.extend(
+    {
+        vol.Required(CONF_SERVER, default=SERVER_PRODUCTION): SelectSelector(
+            SelectSelectorConfig(
+                options=[
+                    SelectOptionDict(value=SERVER_PRODUCTION, label="Production"),
+                    SelectOptionDict(value=SERVER_DEVELOPMENT, label="Development"),
+                ],
+                mode=SelectSelectorMode.LIST,
+            )
+        )
+    }
+)
+
 
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Bradford White Wave."""
@@ -50,11 +77,12 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def _async_authenticate(
-        self, email: str, password: str
+        self, email: str, password: str, use_dev_server: bool
     ) -> tuple[BradfordWhiteClient | None, dict[str, str]]:
         """Validate credentials and return the authenticated client or error map."""
         errors: dict[str, str] = {}
-        client = BradfordWhiteClient(session=async_get_clientsession(self.hass))
+        client_cls = DevBradfordWhiteClient if use_dev_server else BradfordWhiteClient
+        client = client_cls(session=async_get_clientsession(self.hass))
         try:
             await client.authenticate_with_credentials(email, password)
         except BradfordWhiteAuthError as err:
@@ -80,27 +108,33 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             email = user_input[CONF_EMAIL].strip()
             password = user_input[CONF_PASSWORD]
-            client, errors = await self._async_authenticate(email, password)
+            use_dev_server = user_input.get(CONF_SERVER) == SERVER_DEVELOPMENT
+            client, errors = await self._async_authenticate(email, password, use_dev_server)
 
             if client is not None:
                 entry_data = {
                     CONF_EMAIL: email,
                     CONF_PASSWORD: password,
                     CONF_REFRESH_TOKEN: client.refresh_token,
+                    CONF_USE_DEV_SERVER: use_dev_server,
                 }
                 if client.account_id:
                     await self.async_set_unique_id(client.account_id)
                     self._abort_if_unique_id_configured(updates=entry_data)
 
                 return self.async_create_entry(
-                    title=f"Bradford White Wave ({email})",
+                    title=f"Bradford White Wave{' Dev' if use_dev_server else ''} ({email})",
                     data=entry_data,
                 )
 
         schema = STEP_USER_DATA_SCHEMA
         if user_input is not None:
             schema = self.add_suggested_values_to_schema(
-                schema, {CONF_EMAIL: user_input.get(CONF_EMAIL, "")}
+                schema,
+                {
+                    CONF_EMAIL: user_input.get(CONF_EMAIL, ""),
+                    CONF_SERVER: user_input.get(CONF_SERVER, SERVER_PRODUCTION),
+                },
             )
 
         return self.async_show_form(
@@ -123,7 +157,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             email = user_input[CONF_EMAIL].strip()
             password = user_input[CONF_PASSWORD]
-            client, errors = await self._async_authenticate(email, password)
+            client, errors = await self._async_authenticate(
+                email, password, reauth_entry.data.get(CONF_USE_DEV_SERVER, False)
+            )
 
             if client is not None:
                 if client.account_id:
@@ -134,6 +170,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_update_reload_and_abort(
                     reauth_entry,
                     data={
+                        **reauth_entry.data,
                         CONF_EMAIL: email,
                         CONF_PASSWORD: password,
                         CONF_REFRESH_TOKEN: client.refresh_token,
@@ -146,7 +183,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             else reauth_entry.data.get(CONF_EMAIL, "")
         )
         schema = self.add_suggested_values_to_schema(
-            STEP_USER_DATA_SCHEMA,
+            CREDENTIALS_SCHEMA,
             {CONF_EMAIL: suggested_email},
         )
 
@@ -166,7 +203,9 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             email = user_input[CONF_EMAIL].strip()
             password = user_input[CONF_PASSWORD]
-            client, errors = await self._async_authenticate(email, password)
+            client, errors = await self._async_authenticate(
+                email, password, reconfigure_entry.data.get(CONF_USE_DEV_SERVER, False)
+            )
 
             if client is not None:
                 if client.account_id:
@@ -177,6 +216,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_update_reload_and_abort(
                     reconfigure_entry,
                     data={
+                        **reconfigure_entry.data,
                         CONF_EMAIL: email,
                         CONF_PASSWORD: password,
                         CONF_REFRESH_TOKEN: client.refresh_token,
@@ -189,7 +229,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             else reconfigure_entry.data.get(CONF_EMAIL, "")
         )
         schema = self.add_suggested_values_to_schema(
-            STEP_USER_DATA_SCHEMA,
+            CREDENTIALS_SCHEMA,
             {CONF_EMAIL: suggested_email},
         )
 

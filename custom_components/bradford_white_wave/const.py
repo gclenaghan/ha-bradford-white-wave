@@ -15,11 +15,19 @@ from homeassistant.components.water_heater import (
 
 DOMAIN = "bradford_white_wave"
 CONF_REFRESH_TOKEN = "refresh_token"
+CONF_USE_DEV_SERVER = "use_dev_server"
+
+# Setup form field, stored on the entry as CONF_USE_DEV_SERVER
+CONF_SERVER = "server"
+SERVER_PRODUCTION = "production"
+SERVER_DEVELOPMENT = "development"
 
 # Intervals
 REGULAR_INTERVAL = timedelta(seconds=60)
 FAST_INTERVAL = timedelta(seconds=10)
 ENERGY_USAGE_INTERVAL = timedelta(minutes=5)
+# Each read makes the water heater publish live values, so never go below this.
+TEMPERATURE_INTERVAL = timedelta(minutes=5)
 
 # Mode mappings
 MODE_HA_TO_BW: dict[str, BradfordWhiteMode] = {

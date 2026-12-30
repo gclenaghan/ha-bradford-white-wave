@@ -18,6 +18,30 @@
             },
             "monthly_element_energy": {
                 "default": "mdi:heating-coil"
+            },
+            "t1_temperature": {
+                "default": "mdi:thermometer"
+            },
+            "t2_temperature": {
+                "default": "mdi:thermometer"
+            },
+            "t3a_temperature": {
+                "default": "mdi:thermometer"
+            },
+            "t3b_temperature": {
+                "default": "mdi:thermometer"
+            },
+            "t4_temperature": {
+                "default": "mdi:thermometer"
+            },
+            "t5_temperature": {
+                "default": "mdi:thermometer"
+            },
+            "t6a_temperature": {
+                "default": "mdi:thermometer"
+            },
+            "t6b_temperature": {
+                "default": "mdi:thermometer"
             }
         }
     }
