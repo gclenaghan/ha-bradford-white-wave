@@ -62,6 +62,8 @@ Older models use the "Connect" platform and are supported by the [bradford-white
 - `sensor.<device_name>_weekly_heat_pump_energy`: Weekly heat pump energy (kWh)
 - `sensor.<device_name>_weekly_element_energy`: Weekly element energy (kWh)
 
+With **Server** set to **Development**, there are also temperature sensors for each probe the water heater reports: lower tank, upper tank, evaporator inlet and outlet, compressor discharge, ambient, T6a and T6b. They are read at most once every 5 minutes. The production server doesn't provide these yet.
+
 Hourly and daily sensors are not currently enabled since they were found to be unreliable in testing.
 
 ## Disclaimer

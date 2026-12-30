@@ -7,13 +7,15 @@ separate classes whose methods see the development values instead.
 
 from __future__ import annotations
 
+import contextlib
 from types import FunctionType
 from typing import Any
 
-from bradford_white_wave_client import BradfordWhiteClient
+from bradford_white_wave_client import BradfordWhiteClient, BradfordWhiteConnectError
 from bradford_white_wave_client.auth import BradfordWhiteAuth
 
 DEV_BASE_URL = "https://gw.devapi.bradfordwhiteapps.com"
+ENDPOINT_GET_SENSORS = "/wave/getApplianceSensors"
 DEV_CLIENT_ID = "d6a9b3bf-6b00-460b-99f1-e42ca9c0cac0"
 DEV_REDIRECT_URI = "com.bradfordwhiteapps.forthepro://oauth/redirect"
 DEV_TENANT_DOMAIN = "bradfordwhiteappsdev.b2clogin.com"
@@ -65,8 +67,29 @@ _DevAuth = _with_globals(
     },
 )
 
-DevBradfordWhiteClient = _with_globals(
+_DevClient = _with_globals(
     BradfordWhiteClient,
-    "DevBradfordWhiteClient",
+    "_DevClient",
     {"BASE_URL": DEV_BASE_URL, "BradfordWhiteAuth": _DevAuth},
 )
+
+
+class DevBradfordWhiteClient(_DevClient):
+    """Client for the development servers, including endpoints production doesn't have yet."""
+
+    async def get_appliance_sensors(self, mac_address: str) -> dict[str, float]:
+        """Get temperature probe readings, keyed by lowercase probe name (such as "t1").
+
+        The server asks the heater for live values and waits up to 10 seconds for them.
+        """
+        data = await self._request("GET", ENDPOINT_GET_SENSORS, params={"mac_address": mac_address})
+        if not isinstance(data, dict):
+            raise BradfordWhiteConnectError("Unexpected response format when fetching sensors.")
+
+        readings: dict[str, float] = {}
+        for name, reading in data.items():
+            # Only probes the server recognizes are wrapped with details; skip anything else.
+            if isinstance(reading, dict):
+                with contextlib.suppress(TypeError, ValueError):
+                    readings[name.lower()] = float(reading.get("value"))
+        return readings

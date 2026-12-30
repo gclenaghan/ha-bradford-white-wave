@@ -8,9 +8,10 @@ import logging
 from homeassistant.components.sensor import (
     RestoreSensor,
     SensorDeviceClass,
+    SensorEntity,
     SensorStateClass,
 )
-from homeassistant.const import UnitOfEnergy
+from homeassistant.const import UnitOfEnergy, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -19,14 +20,16 @@ from .coordinator import (
     ENABLED_ENERGY_VIEWS,
     BradfordWhiteConfigEntry,
     BradfordWhiteWaveEnergyCoordinator,
+    BradfordWhiteWaveTemperatureCoordinator,
 )
-from .entity import BradfordWhiteWaveEnergyEntity, build_device_info
+from .entity import BradfordWhiteWaveBaseEntity, BradfordWhiteWaveEnergyEntity, build_device_info
 
 _LOGGER = logging.getLogger(__name__)
 
 PARALLEL_UPDATES = 0
 
 ENERGY_TYPES: tuple[str, ...] = ("total_energy", "heat_pump_energy", "element_energy")
+TEMPERATURE_PROBES: tuple[str, ...] = ("t1", "t2", "t3a", "t3b", "t4", "t5", "t6a", "t6b")
 
 
 async def async_setup_entry(
@@ -56,6 +59,74 @@ async def async_setup_entry(
                 )
 
     async_add_entities(entities)
+
+    if (temperature_coordinator := entry.runtime_data.temperature_coordinator) is None:
+        return
+
+    known: set[tuple[str, str]] = set()
+
+    @callback
+    def _async_add_new_probes() -> None:
+        """Add probes when first reported; models differ and a heater may start offline."""
+        new = [
+            (mac, probe)
+            for mac, readings in (temperature_coordinator.data or {}).items()
+            if mac in status_coordinator.data
+            for probe in TEMPERATURE_PROBES
+            if probe in readings and (mac, probe) not in known
+        ]
+        if not new:
+            return
+        known.update(new)
+        async_add_entities(
+            [
+                BradfordWhiteWaveTemperatureSensor(
+                    temperature_coordinator,
+                    mac,
+                    build_device_info(mac, status_coordinator.data[mac]),
+                    probe,
+                )
+                for mac, probe in new
+            ]
+        )
+
+    _async_add_new_probes()
+    entry.async_on_unload(temperature_coordinator.async_add_listener(_async_add_new_probes))
+
+
+class BradfordWhiteWaveTemperatureSensor(
+    BradfordWhiteWaveBaseEntity[BradfordWhiteWaveTemperatureCoordinator], SensorEntity
+):
+    """Temperature probe reading."""
+
+    _attr_device_class = SensorDeviceClass.TEMPERATURE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    # The API only says "°". Fahrenheit is assumed, to match the setpoint.
+    _attr_native_unit_of_measurement = UnitOfTemperature.FAHRENHEIT
+    _attr_suggested_display_precision = 1
+
+    def __init__(
+        self,
+        coordinator: BradfordWhiteWaveTemperatureCoordinator,
+        mac_address: str,
+        info: DeviceInfo,
+        probe: str,
+    ) -> None:
+        """Initialize."""
+        super().__init__(coordinator, mac_address, info)
+        self._probe = probe
+        self._attr_unique_id = f"{mac_address}_{probe}_temperature"
+        self._attr_translation_key = f"{probe}_temperature"
+
+    @property
+    def native_value(self) -> float | None:
+        """Return the latest reading."""
+        return (self.coordinator.data or {}).get(self.mac_address, {}).get(self._probe)
+
+    @property
+    def available(self) -> bool:
+        """Return if the heater reported this probe in the last update."""
+        return super().available and self.native_value is not None
 
 
 class BradfordWhiteWaveEnergySensor(BradfordWhiteWaveEnergyEntity, RestoreSensor):

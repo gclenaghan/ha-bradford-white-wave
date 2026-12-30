@@ -21,6 +21,7 @@ from .coordinator import (
     BradfordWhiteWaveData,
     BradfordWhiteWaveEnergyCoordinator,
     BradfordWhiteWaveStatusCoordinator,
+    BradfordWhiteWaveTemperatureCoordinator,
 )
 from .dev_client import DevBradfordWhiteClient
 
@@ -75,7 +76,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: BradfordWhiteConfigEntry
     energy_coordinator = BradfordWhiteWaveEnergyCoordinator(hass, client, entry, status_coordinator)
     await energy_coordinator.async_config_entry_first_refresh()
 
-    entry.runtime_data = BradfordWhiteWaveData(client, status_coordinator, energy_coordinator)
+    temperature_coordinator = None
+    if isinstance(client, DevBradfordWhiteClient):
+        temperature_coordinator = BradfordWhiteWaveTemperatureCoordinator(
+            hass, client, entry, status_coordinator
+        )
+        # Not a first refresh: an offline heater must not block the rest of the integration.
+        await temperature_coordinator.async_refresh()
+
+    entry.runtime_data = BradfordWhiteWaveData(
+        client, status_coordinator, energy_coordinator, temperature_coordinator
+    )
 
     # Clean up deprecated operation_mode select entities from 1.x installs
     ent_reg = er.async_get(hass)

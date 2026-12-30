@@ -25,7 +25,9 @@ from .const import (
     ENERGY_USAGE_INTERVAL,
     FAST_INTERVAL,
     REGULAR_INTERVAL,
+    TEMPERATURE_INTERVAL,
 )
+from .dev_client import DevBradfordWhiteClient
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -191,6 +193,63 @@ class BradfordWhiteWaveEnergyCoordinator(
         return data
 
 
+class BradfordWhiteWaveTemperatureCoordinator(DataUpdateCoordinator[dict[str, dict[str, float]]]):
+    """Coordinator for temperature probe readings (development server only)."""
+
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        client: DevBradfordWhiteClient,
+        entry: ConfigEntry,
+        status_coordinator: BradfordWhiteWaveStatusCoordinator,
+    ) -> None:
+        """Initialize the coordinator."""
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN}_temperature",
+            update_interval=TEMPERATURE_INTERVAL,
+        )
+        self.client = client
+        self.status_coordinator = status_coordinator
+        # Last attempt per heater: (monotonic time, readings or None if it failed). Kept in
+        # hass.data so that reloading the integration doesn't cause an early read.
+        self._last_reads: dict[str, tuple[float, dict[str, float] | None]] = hass.data.setdefault(
+            f"{DOMAIN}_temperature_reads", {}
+        )
+
+    async def _async_update_data(self) -> dict[str, dict[str, float]]:
+        """Read each heater at most once per interval, leaving out any that don't answer."""
+        data: dict[str, dict[str, float]] = {}
+        macs = list(self.status_coordinator.data or {})
+
+        for mac_address in macs:
+            now = time.monotonic()
+            last_read = self._last_reads.get(mac_address)
+            if last_read and now - last_read[0] < TEMPERATURE_INTERVAL.total_seconds():
+                if last_read[1] is not None:
+                    data[mac_address] = last_read[1]
+                continue
+
+            readings: dict[str, float] | None = None
+            try:
+                readings = await self.client.get_appliance_sensors(mac_address)
+            except BradfordWhiteAuthError as err:
+                raise ConfigEntryAuthFailed(
+                    f"Authentication failed while updating temperatures: {err}"
+                ) from err
+            except BradfordWhiteConnectError as err:
+                _LOGGER.debug("No temperature readings from a water heater: %s", err)
+            else:
+                data[mac_address] = readings
+            self._last_reads[mac_address] = (now, readings)
+
+        if macs and not data:
+            raise UpdateFailed("No water heater returned temperature readings")
+        return data
+
+
 @dataclass
 class BradfordWhiteWaveData:
     """Runtime data for the Bradford White Wave integration."""
@@ -198,6 +257,7 @@ class BradfordWhiteWaveData:
     client: BradfordWhiteClient
     status_coordinator: BradfordWhiteWaveStatusCoordinator
     energy_coordinator: BradfordWhiteWaveEnergyCoordinator
+    temperature_coordinator: BradfordWhiteWaveTemperatureCoordinator | None = None
 
 
 type BradfordWhiteConfigEntry = ConfigEntry[BradfordWhiteWaveData]

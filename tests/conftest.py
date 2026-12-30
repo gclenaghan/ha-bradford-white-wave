@@ -74,6 +74,7 @@ def _install_homeassistant_stubs() -> None:
             self.data = data or {}
             self.runtime_data: Any = None
             self.async_start_reauth = MagicMock()
+            self.async_on_unload = MagicMock()
 
     class StubConfigFlow:
         """Minimal ConfigFlow test harness."""
@@ -310,6 +311,14 @@ def _install_homeassistant_stubs() -> None:
             self.last_update_success = True
             self._notify_listeners()
 
+        async def async_refresh(self) -> None:
+            try:
+                self.data = await self._async_update_data()
+                self.last_update_success = True
+            except UpdateFailed:
+                self.last_update_success = False
+            self._notify_listeners()
+
         async def async_request_refresh(self) -> None:
             self.data = await self._async_update_data()
             self.last_update_success = True
@@ -370,8 +379,11 @@ def _install_homeassistant_stubs() -> None:
         async def async_get_last_sensor_data(self) -> RestoredSensorData | None:
             return self._restored_sensor_data
 
-    ha_sensor.SensorDeviceClass = MagicMock(ENERGY="energy")
-    ha_sensor.SensorStateClass = MagicMock(TOTAL_INCREASING="total_increasing")
+    ha_sensor.SensorDeviceClass = MagicMock(ENERGY="energy", TEMPERATURE="temperature")
+    ha_sensor.SensorStateClass = MagicMock(
+        MEASUREMENT="measurement", TOTAL_INCREASING="total_increasing"
+    )
+    ha_sensor.SensorEntity = type("SensorEntity", (), {})
     ha_sensor.RestoreSensor = RestoreSensor
     ha_sensor.RestoredSensorData = RestoredSensorData
 

@@ -61,6 +61,30 @@
             },
             "monthly_element_energy": {
                 "name": "Monthly Element Energy"
+            },
+            "t1_temperature": {
+                "name": "Lower Tank Temperature"
+            },
+            "t2_temperature": {
+                "name": "Upper Tank Temperature"
+            },
+            "t3a_temperature": {
+                "name": "Evaporator Inlet Temperature"
+            },
+            "t3b_temperature": {
+                "name": "Evaporator Outlet Temperature"
+            },
+            "t4_temperature": {
+                "name": "Compressor Discharge Temperature"
+            },
+            "t5_temperature": {
+                "name": "Ambient Temperature"
+            },
+            "t6a_temperature": {
+                "name": "T6a Temperature"
+            },
+            "t6b_temperature": {
+                "name": "T6b Temperature"
             }
         }
     }
