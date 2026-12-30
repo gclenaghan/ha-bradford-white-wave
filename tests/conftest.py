@@ -229,6 +229,16 @@ def _install_homeassistant_stubs() -> None:
     ha_er.async_entries_for_config_entry = _async_entries_for_config_entry
     ha_helpers.entity_registry = ha_er
 
+    class SelectSelectorMode:
+        LIST = "list"
+
+    class SelectSelector:
+        def __init__(self, config: dict[str, Any]) -> None:
+            self.config = config
+
+        def __call__(self, value: Any) -> str:
+            return vol.In([option["value"] for option in self.config["options"]])(value)
+
     class TextSelectorType:
         EMAIL = "email"
         PASSWORD = "password"
@@ -245,6 +255,10 @@ def _install_homeassistant_stubs() -> None:
                 raise vol.Invalid("Expected string")
             return value
 
+    ha_sel.SelectOptionDict = dict
+    ha_sel.SelectSelector = SelectSelector
+    ha_sel.SelectSelectorConfig = dict
+    ha_sel.SelectSelectorMode = SelectSelectorMode
     ha_sel.TextSelectorType = TextSelectorType
     ha_sel.TextSelectorConfig = TextSelectorConfig
     ha_sel.TextSelector = TextSelector

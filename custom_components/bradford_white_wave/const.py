@@ -15,6 +15,12 @@ from homeassistant.components.water_heater import (
 
 DOMAIN = "bradford_white_wave"
 CONF_REFRESH_TOKEN = "refresh_token"
+CONF_USE_DEV_SERVER = "use_dev_server"
+
+# Setup form field, stored on the entry as CONF_USE_DEV_SERVER
+CONF_SERVER = "server"
+SERVER_PRODUCTION = "production"
+SERVER_DEVELOPMENT = "development"
 
 # Intervals
 REGULAR_INTERVAL = timedelta(seconds=60)

@@ -6,7 +6,11 @@
                 "description": "Enter your Bradford White Wave account credentials.",
                 "data": {
                     "email": "Email",
-                    "password": "Password"
+                    "password": "Password",
+                    "server": "Server"
+                },
+                "data_description": {
+                    "server": "Choose Production for normal use. Development needs its own Bradford White account."
                 }
             },
             "reauth_confirm": {

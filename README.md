@@ -36,6 +36,7 @@ Older models use the "Connect" platform and are supported by the [bradford-white
 2. Click **+ ADD INTEGRATION**.
 3. Search for **Bradford White Wave**.
 4. Enter your Bradford White Wave email address and password.
+5. Leave **Server** set to **Production**. **Development** is only for people with an account on Bradford White's development server. This can't be changed after setup.
 
 ## Entities
 
@@ -66,4 +67,5 @@ Hourly and daily sensors are not currently enabled since they were found to be u
 ## Disclaimer
 
 - This is an unofficial integration and is not affiliated with Bradford White.
+Well, its kinda is now. No warranty. No Guarantee. Use as your own risk.
 - Tested with an AeroTherm G2.

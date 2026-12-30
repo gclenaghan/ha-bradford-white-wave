@@ -11,7 +11,7 @@ from bradford_white_wave_client import (
 )
 from homeassistant import config_entries
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
-from homeassistant.helpers.selector import TextSelector, TextSelectorType
+from homeassistant.helpers.selector import SelectSelector, TextSelector, TextSelectorType
 
 from custom_components.bradford_white_wave.config_flow import (
     STEP_USER_DATA_SCHEMA,
@@ -22,13 +22,18 @@ from .conftest import FAKE_HA_SESSION, AbortFlow
 
 
 def test_user_schema_uses_text_selectors() -> None:
-    """Ensure the user form schema uses EMAIL and PASSWORD TextSelectors."""
+    """Ensure the user form has email, password and a server choice defaulting to production."""
     validated = STEP_USER_DATA_SCHEMA({CONF_EMAIL: "user@example.com", CONF_PASSWORD: "secret"})
-    assert validated == {CONF_EMAIL: "user@example.com", CONF_PASSWORD: "secret"}
+    assert validated == {
+        CONF_EMAIL: "user@example.com",
+        CONF_PASSWORD: "secret",
+        "server": "production",
+    }
 
     validators = list(STEP_USER_DATA_SCHEMA.schema.values())
-    assert len(validators) == 2
-    assert all(isinstance(v, TextSelector) for v in validators)
+    assert len(validators) == 3
+    assert all(isinstance(v, TextSelector) for v in validators[:2])
+    assert isinstance(validators[2], SelectSelector)
     assert validators[0].config["type"] == TextSelectorType.EMAIL
     assert validators[1].config["type"] == TextSelectorType.PASSWORD
 
@@ -64,6 +69,7 @@ async def test_user_step_creates_entry_with_session_and_dynamic_title() -> None:
             "email": "user@example.com",
             "password": "pw",
             "refresh_token": "rt-initial",
+            "use_dev_server": False,
         },
     }
 

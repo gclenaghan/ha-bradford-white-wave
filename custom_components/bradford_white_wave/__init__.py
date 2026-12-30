@@ -15,13 +15,14 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import CONF_REFRESH_TOKEN
+from .const import CONF_REFRESH_TOKEN, CONF_USE_DEV_SERVER
 from .coordinator import (
     BradfordWhiteConfigEntry,
     BradfordWhiteWaveData,
     BradfordWhiteWaveEnergyCoordinator,
     BradfordWhiteWaveStatusCoordinator,
 )
+from .dev_client import DevBradfordWhiteClient
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,7 +45,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: BradfordWhiteConfigEntry
                 data={**entry.data, CONF_REFRESH_TOKEN: new_refresh_token},
             )
 
-    client = BradfordWhiteClient(
+    use_dev_server = entry.data.get(CONF_USE_DEV_SERVER, False)
+    client_cls = DevBradfordWhiteClient if use_dev_server else BradfordWhiteClient
+    client = client_cls(
         refresh_token=refresh_token,
         email=email,
         password=password,
