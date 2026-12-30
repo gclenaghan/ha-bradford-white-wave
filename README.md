@@ -69,5 +69,5 @@ Hourly and daily sensors are not currently enabled since they were found to be u
 ## Disclaimer
 
 - This is an unofficial integration and is not affiliated with Bradford White.
-Well, its kinda is now. No warranty. No Guarantee. Use as your own risk.
+Well, it kinda is now. No warranty. No Guarantee. Use at your own risk.
 - Tested with an AeroTherm G2.
